@@ -1,208 +1,214 @@
-import jsPDF from 'jspdf';
+import PDFDocument from 'pdfkit';
 import { Biodata } from '@shared/schema';
 import fs from 'fs';
 import path from 'path';
 
 export class PDFService {
   static async generateBiodataPDF(biodata: Biodata): Promise<Buffer> {
-    const pdf = new jsPDF('p', 'mm', 'a4');
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    
-    // Set initial position
-    let yPosition = 20;
-    const leftMargin = 20;
-    const rightMargin = pageWidth - 20;
-    
-    // Helper function to add text with word wrap
-    const addText = (text: string, fontSize: number = 10, fontStyle: 'normal' | 'bold' = 'normal') => {
-      pdf.setFontSize(fontSize);
-      pdf.setFont('helvetica', fontStyle);
-      const splitText = pdf.splitTextToSize(text, rightMargin - leftMargin);
-      pdf.text(splitText, leftMargin, yPosition);
-      yPosition += (splitText.length * fontSize * 0.35) + 5;
-    };
-    
-    // Helper function to add section header
-    const addSectionHeader = (title: string) => {
-      yPosition += 10;
-      pdf.setFillColor(66, 139, 202); // Blue color
-      pdf.rect(leftMargin, yPosition - 8, rightMargin - leftMargin, 10, 'F');
-      pdf.setTextColor(255, 255, 255);
-      pdf.setFontSize(12);
-      pdf.setFont('helvetica', 'bold');
-      pdf.text(title, leftMargin + 5, yPosition - 1);
-      pdf.setTextColor(0, 0, 0);
-      yPosition += 15;
-    };
-    
-    // Title
-    pdf.setFontSize(20);
-    pdf.setFont('helvetica', 'bold');
-    pdf.setTextColor(66, 139, 202);
-    const title = 'MARRIAGE BIODATA';
-    const titleWidth = pdf.getTextWidth(title);
-    pdf.text(title, (pageWidth - titleWidth) / 2, yPosition);
-    yPosition += 20;
-    
-    // Profile Photo placeholder (if photoUrl exists)
-    if (biodata.photoUrl) {
-      pdf.setDrawColor(200, 200, 200);
-      pdf.rect((pageWidth - 40) / 2, yPosition, 40, 50);
-      pdf.setFontSize(8);
-      pdf.setTextColor(150, 150, 150);
-      pdf.text('Photo', (pageWidth - 10) / 2, yPosition + 25);
-      pdf.setTextColor(0, 0, 0);
-      yPosition += 60;
-    }
-    
-    // Name (centered)
-    if (biodata.fullName) {
-      pdf.setFontSize(18);
-      pdf.setFont('helvetica', 'bold');
-      pdf.setTextColor(66, 139, 202);
-      const nameWidth = pdf.getTextWidth(biodata.fullName);
-      pdf.text(biodata.fullName, (pageWidth - nameWidth) / 2, yPosition);
-      yPosition += 20;
-    }
-    
-    // Personal Details Section
-    addSectionHeader('PERSONAL DETAILS');
-    
-    const personalDetails = [
-      { label: 'Date of Birth', value: biodata.dateOfBirth ? new Date(biodata.dateOfBirth).toLocaleDateString() : '' },
-      { label: 'Gender', value: biodata.gender ? biodata.gender.charAt(0).toUpperCase() + biodata.gender.slice(1) : '' },
-      { label: 'Height', value: biodata.height || '' },
-      { label: 'Blood Group', value: biodata.bloodGroup || '' },
-      { label: 'Religion', value: biodata.religion || '' },
-      { label: 'Caste', value: biodata.caste || '' },
-      { label: 'Subcaste', value: biodata.subcaste || '' },
-      { label: 'Mother Tongue', value: biodata.motherTongue || '' },
-      { label: 'Marital Status', value: biodata.maritalStatus ? biodata.maritalStatus.charAt(0).toUpperCase() + biodata.maritalStatus.slice(1) : '' },
-    ].filter(item => item.value);
-    
-    personalDetails.forEach(detail => {
-      pdf.setFont('helvetica', 'bold');
-      pdf.setFontSize(10);
-      pdf.text(`${detail.label}:`, leftMargin, yPosition);
-      pdf.setFont('helvetica', 'normal');
-      pdf.text(detail.value, leftMargin + 50, yPosition);
-      yPosition += 6;
+    return new Promise((resolve, reject) => {
+      try {
+        const pdf = new PDFDocument({ 
+          size: 'A4',
+          margins: { top: 50, bottom: 50, left: 50, right: 50 }
+        });
+        
+        const chunks: Buffer[] = [];
+        
+        pdf.on('data', (chunk) => chunks.push(chunk));
+        pdf.on('end', () => resolve(Buffer.concat(chunks)));
+        pdf.on('error', reject);
+        
+        let yPosition = 80;
+        
+        // Helper function to add section header
+        const addSectionHeader = (title: string) => {
+          if (yPosition > 700) {
+            pdf.addPage();
+            yPosition = 80;
+          }
+          
+          yPosition += 20;
+          pdf.rect(50, yPosition - 15, 495, 25)
+             .fill('#428bca');
+          
+          pdf.fillColor('white')
+             .fontSize(12)
+             .font('Helvetica-Bold')
+             .text(title, 60, yPosition - 8);
+          
+          pdf.fillColor('black');
+          yPosition += 30;
+        };
+        
+        // Helper function to add field
+        const addField = (label: string, value: string) => {
+          if (!value) return;
+          if (yPosition > 720) {
+            pdf.addPage();
+            yPosition = 80;
+          }
+          
+          pdf.fontSize(10)
+             .font('Helvetica-Bold')
+             .text(label + ':', 70, yPosition);
+             
+          pdf.font('Helvetica')
+             .text(value, 200, yPosition, { width: 300 });
+             
+          yPosition += 20;
+        };
+        
+        // Title
+        pdf.fontSize(24)
+           .font('Helvetica-Bold')
+           .fillColor('#428bca')
+           .text('MARRIAGE BIODATA', 0, yPosition, { 
+             align: 'center', 
+             width: 595 
+           });
+        yPosition += 50;
+        
+        // Name (centered and larger)
+        if (biodata.fullName) {
+          pdf.fontSize(20)
+             .font('Helvetica-Bold')
+             .fillColor('#428bca')
+             .text(biodata.fullName, 0, yPosition, { 
+               align: 'center', 
+               width: 595 
+             });
+          yPosition += 40;
+        }
+        
+        // Photo placeholder
+        if (biodata.photoUrl) {
+          pdf.rect(250, yPosition, 100, 120)
+             .stroke('#cccccc');
+          pdf.fontSize(8)
+             .fillColor('#999999')
+             .text('Photo', 295, yPosition + 55);
+          yPosition += 140;
+        }
+        
+        // Personal Details Section
+        addSectionHeader('PERSONAL DETAILS');
+        
+        if (biodata.dateOfBirth) {
+          const age = new Date().getFullYear() - new Date(biodata.dateOfBirth).getFullYear();
+          addField('Date of Birth', new Date(biodata.dateOfBirth).toLocaleDateString() + ` (${age} years)`);
+        }
+        
+        addField('Gender', biodata.gender ? biodata.gender.charAt(0).toUpperCase() + biodata.gender.slice(1) : '');
+        addField('Height', biodata.height || '');
+        addField('Blood Group', biodata.bloodGroup || '');
+        addField('Religion', biodata.religion || '');
+        addField('Caste', biodata.caste || '');
+        addField('Subcaste', biodata.subcaste || '');
+        addField('Mother Tongue', biodata.motherTongue || '');
+        addField('Marital Status', biodata.maritalStatus ? biodata.maritalStatus.charAt(0).toUpperCase() + biodata.maritalStatus.slice(1) : '');
+        
+        // Contact Information
+        if (biodata.address || biodata.phone || biodata.email) {
+          addSectionHeader('CONTACT INFORMATION');
+          
+          if (biodata.address) {
+            addField('Address', biodata.address);
+          }
+          addField('Phone', biodata.phone || '');
+          addField('Email', biodata.email || '');
+        }
+        
+        // Educational & Professional Details
+        if (biodata.education || biodata.occupation || biodata.company || biodata.income) {
+          addSectionHeader('EDUCATIONAL & PROFESSIONAL DETAILS');
+          
+          addField('Education', biodata.education || '');
+          addField('Occupation', biodata.occupation || '');
+          addField('Company', biodata.company || '');
+          addField('Annual Income', biodata.income ? `₹${biodata.income} Lakhs` : '');
+        }
+        
+        // Family Details
+        if (biodata.fatherName || biodata.motherName || biodata.siblings) {
+          addSectionHeader('FAMILY DETAILS');
+          
+          addField('Father\'s Name', biodata.fatherName || '');
+          addField('Father\'s Occupation', biodata.fatherOccupation || '');
+          addField('Mother\'s Name', biodata.motherName || '');
+          addField('Mother\'s Occupation', biodata.motherOccupation || '');
+          
+          if (biodata.siblings) {
+            if (yPosition > 720) {
+              pdf.addPage();
+              yPosition = 80;
+            }
+            
+            pdf.fontSize(10)
+               .font('Helvetica-Bold')
+               .text('Siblings:', 70, yPosition);
+               
+            yPosition += 15;
+            
+            pdf.font('Helvetica')
+               .text(biodata.siblings, 90, yPosition, { width: 400 });
+               
+            yPosition += 40;
+          }
+        }
+        
+        // Lifestyle & Preferences
+        if (biodata.hobbies || biodata.expectations) {
+          addSectionHeader('LIFESTYLE & PREFERENCES');
+          
+          if (biodata.hobbies) {
+            if (yPosition > 720) {
+              pdf.addPage();
+              yPosition = 80;
+            }
+            
+            pdf.fontSize(10)
+               .font('Helvetica-Bold')
+               .text('Hobbies & Interests:', 70, yPosition);
+               
+            yPosition += 15;
+            
+            pdf.font('Helvetica')
+               .text(biodata.hobbies, 90, yPosition, { width: 400 });
+               
+            yPosition += 40;
+          }
+          
+          if (biodata.expectations) {
+            if (yPosition > 720) {
+              pdf.addPage();
+              yPosition = 80;
+            }
+            
+            pdf.fontSize(10)
+               .font('Helvetica-Bold')
+               .text('Partner Expectations:', 70, yPosition);
+               
+            yPosition += 15;
+            
+            pdf.font('Helvetica')
+               .text(biodata.expectations, 90, yPosition, { width: 400 });
+               
+            yPosition += 40;
+          }
+        }
+        
+        // Footer
+        const footerY = 792 - 30; // Near bottom of page
+        pdf.fontSize(8)
+           .fillColor('#999999')
+           .text('Generated by BiodataBuilder', 70, footerY)
+           .text(new Date().toLocaleDateString(), 450, footerY);
+        
+        pdf.end();
+        
+      } catch (error) {
+        reject(error);
+      }
     });
-    
-    // Contact Information
-    if (biodata.address || biodata.phone || biodata.email) {
-      addSectionHeader('CONTACT INFORMATION');
-      
-      if (biodata.address) {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('Address:', leftMargin, yPosition);
-        yPosition += 6;
-        pdf.setFont('helvetica', 'normal');
-        const addressLines = pdf.splitTextToSize(biodata.address, rightMargin - leftMargin - 20);
-        pdf.text(addressLines, leftMargin + 20, yPosition);
-        yPosition += addressLines.length * 6 + 5;
-      }
-      
-      if (biodata.phone) {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('Phone:', leftMargin, yPosition);
-        pdf.setFont('helvetica', 'normal');
-        pdf.text(biodata.phone, leftMargin + 50, yPosition);
-        yPosition += 6;
-      }
-      
-      if (biodata.email) {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('Email:', leftMargin, yPosition);
-        pdf.setFont('helvetica', 'normal');
-        pdf.text(biodata.email, leftMargin + 50, yPosition);
-        yPosition += 6;
-      }
-    }
-    
-    // Educational & Professional Details
-    if (biodata.education || biodata.occupation || biodata.company || biodata.income) {
-      addSectionHeader('EDUCATIONAL & PROFESSIONAL DETAILS');
-      
-      const professionalDetails = [
-        { label: 'Education', value: biodata.education || '' },
-        { label: 'Occupation', value: biodata.occupation || '' },
-        { label: 'Company', value: biodata.company || '' },
-        { label: 'Annual Income', value: biodata.income ? `₹${biodata.income} Lakhs` : '' },
-      ].filter(item => item.value);
-      
-      professionalDetails.forEach(detail => {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text(`${detail.label}:`, leftMargin, yPosition);
-        pdf.setFont('helvetica', 'normal');
-        pdf.text(detail.value, leftMargin + 50, yPosition);
-        yPosition += 6;
-      });
-    }
-    
-    // Family Details
-    if (biodata.fatherName || biodata.motherName || biodata.siblings) {
-      addSectionHeader('FAMILY DETAILS');
-      
-      const familyDetails = [
-        { label: 'Father\'s Name', value: biodata.fatherName || '' },
-        { label: 'Father\'s Occupation', value: biodata.fatherOccupation || '' },
-        { label: 'Mother\'s Name', value: biodata.motherName || '' },
-        { label: 'Mother\'s Occupation', value: biodata.motherOccupation || '' },
-      ].filter(item => item.value);
-      
-      familyDetails.forEach(detail => {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text(`${detail.label}:`, leftMargin, yPosition);
-        pdf.setFont('helvetica', 'normal');
-        pdf.text(detail.value, leftMargin + 50, yPosition);
-        yPosition += 6;
-      });
-      
-      if (biodata.siblings) {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('Siblings:', leftMargin, yPosition);
-        yPosition += 6;
-        pdf.setFont('helvetica', 'normal');
-        const siblingsLines = pdf.splitTextToSize(biodata.siblings, rightMargin - leftMargin - 20);
-        pdf.text(siblingsLines, leftMargin + 20, yPosition);
-        yPosition += siblingsLines.length * 6 + 5;
-      }
-    }
-    
-    // Lifestyle & Preferences
-    if (biodata.hobbies || biodata.expectations) {
-      addSectionHeader('LIFESTYLE & PREFERENCES');
-      
-      if (biodata.hobbies) {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('Hobbies & Interests:', leftMargin, yPosition);
-        yPosition += 6;
-        pdf.setFont('helvetica', 'normal');
-        const hobbiesLines = pdf.splitTextToSize(biodata.hobbies, rightMargin - leftMargin - 20);
-        pdf.text(hobbiesLines, leftMargin + 20, yPosition);
-        yPosition += hobbiesLines.length * 6 + 10;
-      }
-      
-      if (biodata.expectations) {
-        pdf.setFont('helvetica', 'bold');
-        pdf.text('Partner Expectations:', leftMargin, yPosition);
-        yPosition += 6;
-        pdf.setFont('helvetica', 'normal');
-        const expectationsLines = pdf.splitTextToSize(biodata.expectations, rightMargin - leftMargin - 20);
-        pdf.text(expectationsLines, leftMargin + 20, yPosition);
-        yPosition += expectationsLines.length * 6 + 10;
-      }
-    }
-    
-    // Footer
-    yPosition = pageHeight - 20;
-    pdf.setFontSize(8);
-    pdf.setTextColor(150, 150, 150);
-    pdf.text('Generated by BiodataBuilder', leftMargin, yPosition);
-    pdf.text(new Date().toLocaleDateString(), rightMargin - 30, yPosition);
-    
-    return Buffer.from(pdf.output('arraybuffer'));
   }
 }

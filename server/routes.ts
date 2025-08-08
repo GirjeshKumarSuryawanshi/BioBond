@@ -1,15 +1,22 @@
-import type { Express } from "express";
+import type { Express, Request } from "express";
+import express from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertBiodataSchema } from "@shared/schema";
 import { z } from "zod";
 import multer from "multer";
 import path from "path";
+import fs from "fs";
+import { PDFService } from "./pdf-service";
+
+interface MulterRequest extends Request {
+  file?: Express.Multer.File;
+}
 
 // Configure multer for file uploads
 const upload = multer({
   dest: 'uploads/',
-  fileFilter: (req, file, cb) => {
+  fileFilter: (req: any, file: any, cb: any) => {
     const allowedTypes = /jpeg|jpg|png/;
     const extname = allowedTypes.test(path.extname(file.originalname).toLowerCase());
     const mimetype = allowedTypes.test(file.mimetype);
@@ -26,6 +33,9 @@ const upload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  
+  // Serve static uploads
+  app.use('/uploads', express.static('uploads'));
   
   // Save biodata
   app.post("/api/biodata", async (req, res) => {
@@ -76,7 +86,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // Upload image
-  app.post("/api/upload", upload.single('photo'), async (req, res) => {
+  app.post("/api/upload", upload.single('photo'), async (req: MulterRequest, res) => {
     try {
       if (!req.file) {
         res.status(400).json({ message: "No file uploaded" });
@@ -104,8 +114,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // In a real application, you would generate actual PDF using libraries like PDFKit
-      // For now, we'll return a success response with download URL
+      // Generate actual PDF using PDFService
+      const pdfBuffer = await PDFService.generateBiodataPDF(biodata);
+      
+      // Save PDF to temporary location
+      const pdfDir = path.join(process.cwd(), 'pdfs');
+      if (!fs.existsSync(pdfDir)) {
+        fs.mkdirSync(pdfDir, { recursive: true });
+      }
+      
+      const pdfPath = path.join(pdfDir, `${biodataId}.pdf`);
+      fs.writeFileSync(pdfPath, pdfBuffer);
+      
       const pdfUrl = `/api/download-pdf/${biodataId}`;
       
       res.json({ 
@@ -114,11 +134,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         message: "PDF generated successfully" 
       });
     } catch (error) {
+      console.error("PDF generation error:", error);
       res.status(500).json({ message: "PDF generation failed" });
     }
   });
 
-  // Download PDF (placeholder)
+  // Download PDF
   app.get("/api/download-pdf/:id", async (req, res) => {
     try {
       const biodata = await storage.getBiodata(req.params.id);
@@ -127,11 +148,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return;
       }
 
-      // This would generate and return the actual PDF
+      const pdfPath = path.join(process.cwd(), 'pdfs', `${req.params.id}.pdf`);
+      
+      if (!fs.existsSync(pdfPath)) {
+        res.status(404).json({ message: "PDF not found" });
+        return;
+      }
+
+      // Return the actual PDF file
       res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="biodata-${biodata.fullName}.pdf"`);
-      res.send(Buffer.from("PDF content placeholder"));
+      res.setHeader('Content-Disposition', `attachment; filename="biodata-${biodata.fullName || 'profile'}.pdf"`);
+      
+      const pdfBuffer = fs.readFileSync(pdfPath);
+      res.send(pdfBuffer);
     } catch (error) {
+      console.error("PDF download error:", error);
       res.status(500).json({ message: "Download failed" });
     }
   });

@@ -1,0 +1,79 @@
+Title: Build a Marriage Bio Data Generator Web App with Image Upload, PDF Export, and Social Sharing
+
+Instructions to AI:
+
+I want you to develop a full-stack Marriage Bio Data Generator web application using React.js (frontend) and Node.js + Express (backend), with MongoDB for storing records. The app should allow boys or girls to create a professional marriage biodata by entering all personal and family details, uploading a profile photo, and generating a beautiful downloadable PDF that can also be shared directly on social media.
+
+Core Requirements:
+Frontend (React.js)
+
+A responsive, mobile-friendly UI.
+
+A step-by-step multi-page form with sections:
+
+Personal Details: Name, Date of Birth, Age, Gender, Height, Weight, Blood Group, Religion, Caste, Subcaste, Mother Tongue, Marital Status, Address, Contact Number, Email.
+
+Educational & Professional Details: Education, Occupation, Company Name, Annual Income.
+
+Family Details: Father's Name & Occupation, Mother's Name & Occupation, Siblings Info.
+
+Lifestyle & Preferences: Hobbies, Expectations from Partner.
+
+Image Upload: Upload a profile photo (JPG/PNG).
+
+Live preview of the bio data while filling the form.
+
+Option to choose from 3 beautiful professional templates for biodata styling.
+
+Submit button that sends data to backend for PDF generation.
+
+A “Share” button that allows sharing the PDF link to WhatsApp, Facebook, Instagram, or Email.
+
+Backend (Node.js + Express)
+
+API endpoints:
+
+/api/saveBiodata – Saves biodata in MongoDB.
+
+/api/generatePDF – Generates PDF from the biodata using pdfkit or jspdf with proper styling.
+
+/api/uploadImage – Handles image uploads (store in Cloudinary or locally).
+
+Return a downloadable link for the generated PDF.
+
+Security: Validate and sanitize inputs.
+
+Database (MongoDB)
+
+Store all biodata entries with a unique ID and reference to uploaded images.
+
+Include timestamps.
+
+PDF Generation
+
+Professional layouts with fonts, colors, and alignment.
+
+Display uploaded image in the PDF.
+
+Auto-arrange data in chosen template style.
+
+Include watermark or footer with app branding.
+
+Social Media Sharing
+
+After generating the PDF, show a share modal with options:
+
+Share via WhatsApp API.
+
+Share on Facebook & Instagram.
+
+Share via Email (using mailto link).
+
+Extra Features
+
+Option to edit biodata later and regenerate PDF.
+
+SEO-friendly landing page explaining the tool.
+
+Deployable version (can work on Replit with a MongoDB Atlas connection).
+
